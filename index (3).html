@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101012">
+<title>DayFlow — Year Tracker v5</title>
+<style>
+:root{
+  --bg:#101012;--panel:#19191c;--panel2:#232327;--line:#39393f;
+  --gold:#dfbd68;--gold2:#f2dda0;--text:#f5f1e8;--muted:#aaa59a;
+  --green:#85c99c;--red:#d96b62;--redbg:#3a1f1d;--blue:#7ab3ef;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,system-ui,Arial,sans-serif;user-select:none}
+.app{max-width:1280px;margin:auto;padding:20px 14px 45px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.brand{font-size:24px;font-weight:850;letter-spacing:.5px}.brand span{color:var(--gold)}
+.sub{font-size:12px;color:var(--muted);margin-top:4px}
+.header-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.year{padding:8px 13px;border:1px solid #6c5a31;border-radius:10px;color:var(--gold2);font-weight:750;font-size:13px}
+.cal-toggle-btn{background:#232327;border:1px solid #6c5a31;color:var(--gold2);padding:8px 13px;border-radius:10px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px;font-size:13px}
+.cal-toggle-btn:hover{background:#302817}
+
+/* Motivational Banner */
+.motive-bar{
+  background:linear-gradient(90deg, #1d1a14 0%, #19191c 100%);
+  border:1px solid #4a3f26;border-left:4px solid var(--gold);
+  border-radius:10px;padding:10px 14px;margin-bottom:14px;
+  display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;
+}
+.motive-text{font-size:13px;color:var(--gold2);font-style:italic;font-weight:500}
+.motive-tag{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;font-weight:700}
+
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-bottom:14px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+.stat small{display:block;color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.8px}
+.stat strong{display:block;font-size:25px;color:var(--gold2);margin:4px 0 7px}
+.track{height:6px;border-radius:9px;background:#39393d;overflow:hidden}
+.fill{height:100%;width:0;background:var(--gold);transition:width .2s}
+
+.controls{display:flex;gap:9px;align-items:center;flex-wrap:wrap;padding:11px;background:var(--panel);border:1px solid var(--line);border-radius:12px;margin-bottom:11px}
+select,button,input,textarea{font:inherit}
+select,input[type="date"]{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 9px}
+input[type="date"]::-webkit-calendar-picker-indicator{filter:invert(0.85)}
+button{background:#302817;border:1px solid #756136;color:var(--gold2);padding:9px 12px;border-radius:8px;font-weight:700;cursor:pointer}
+button.secondary{background:var(--panel2);border-color:var(--line);color:var(--text)}
+button:disabled{opacity:.35;cursor:not-allowed}
+
+.weeknav{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
+.week{padding:10px 4px;text-align:center;background:var(--panel);border:1px solid var(--line);border-radius:9px;color:var(--muted)}
+.week.active{border-color:var(--gold);background:#2b2518;color:var(--gold2)}
+.week b{display:block;font-size:13px}.week small{font-size:10px}
+
+.sheet{background:var(--panel);border:1px solid var(--line);border-radius:13px;overflow:hidden}
+.sheethead{padding:13px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.sheethead h2{font-size:16px;margin:0}.sheethead p{font-size:11px;color:var(--muted);margin:4px 0 0}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:850px}
+th,td{border:1px solid var(--line);padding:8px 6px;text-align:center}
+thead th{background:#252529;color:var(--gold2);font-size:11px;position:sticky;top:0;z-index:1}
+th.taskhead{min-width:170px;text-align:left;padding-left:13px}
+td.taskname{text-align:left;background:#1e1e21;font-weight:650;min-width:170px;padding-left:13px}
+.dayhead{min-width:98px;cursor:pointer;transition:background .15s}
+.dayhead:hover{background:#302c22}
+.dayhead.selected-col{background:#2b2518;box-shadow:inset 0 2px 0 var(--gold)}
+.dayhead b{display:block}.dayhead small{font-size:10px;color:var(--muted)}
+.dayhead .plan-pill{
+  display:inline-block;margin-top:3px;font-size:9px;padding:1px 6px;
+  border-radius:4px;background:#302817;border:1px solid #6c5a31;color:var(--gold2);font-weight:700;
+}
+.cell{background:#1a1a1d;min-width:98px;vertical-align:middle}
+.cell.selected-col{background:#201d18}
+
+/* AU Badge above checkbox */
+.au-badge{
+  display:inline-block;font-size:10px;font-weight:800;letter-spacing:.5px;
+  color:#17130a;background:var(--gold2);border-radius:4px;padding:1px 6px;
+  margin-bottom:4px;
+}
+
+/* Custom Tri-state Box (Empty, Tick, Cross) */
+.status-box{
+  width:24px;height:24px;margin:0 auto;border:1.5px solid #888;border-radius:6px;
+  background:#29292d;display:flex;align-items:center;justify-content:center;
+  cursor:pointer;font-size:15px;font-weight:900;transition:all .15s;
+  -webkit-touch-callout:none;
+}
+.status-box.done{background:var(--gold);border-color:var(--gold);color:#17130a}
+.status-box.cross{background:var(--redbg);border-color:var(--red);color:var(--red)}
+.status-box.disabled{opacity:.35;pointer-events:none}
+
+.noteBtn{
+  display:block;margin:5px auto 0;padding:3px 6px;font-size:9.5px;
+  background:transparent;border:1px solid #4b4638;color:var(--muted);
+  font-weight:600;border-radius:5px;line-height:1.25;max-width:90px;
+}
+.noteBtn.pending{
+  color:#fff0bd;border-color:#9e813c;background:#2b2312;
+}
+.noteBtn.alldone{
+  color:var(--green);border-color:#447052;background:#1a2b20;
+}
+
+tfoot td{background:#252529;color:var(--gold2);font-size:11px;font-weight:750}
+tfoot .offrow td{background:#211e17}
+.offbtn{padding:5px 6px;font-size:10px;white-space:nowrap;background:#252327;border-color:#62543a;color:#d7c99e}
+.offbtn.active{background:#51421f;color:#fff0bd;border-color:var(--gold)}
+
+.summary{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.mini{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px}
+.mini small{display:block;color:var(--muted);font-size:10px}.mini b{display:block;color:var(--gold2);font-size:18px;margin:4px 0 7px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;padding:12px;border-top:1px solid var(--line)}
+.hint{font-size:11px;color:var(--muted);align-self:center;margin-left:auto}
+
+/* Side Calendar Drawer */
+.drawer-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:50;display:none}
+.drawer-backdrop.open{display:block}
+.cal-drawer{
+  position:fixed;top:0;right:-360px;width:330px;max-width:92vw;height:100vh;
+  background:var(--panel);border-left:1px solid var(--line);z-index:60;
+  padding:18px;display:flex;flex-direction:column;transition:right .25s ease;
+  box-shadow:-10px 0 30px rgba(0,0,0,.5);
+}
+.cal-drawer.open{right:0}
+.cal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.cal-head h3{margin:0;color:var(--gold2);font-size:16px}
+.cal-nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.cal-dow{font-size:10px;color:var(--muted);padding:4px 0;font-weight:700}
+.cal-day{padding:8px 0;border-radius:6px;font-size:12px;background:var(--panel2);color:var(--text)}
+.cal-day.empty{background:transparent}
+.cal-day.today{background:var(--gold);color:#17130a;font-weight:800}
+
+/* Sub-tasks Modal */
+.modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:70;display:none;align-items:center;justify-content:center;padding:14px}
+.modal-backdrop.open{display:flex}
+.modal{
+  background:var(--panel);border:1px solid var(--line);border-radius:14px;
+  width:100%;max-width:420px;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,.6);
+}
+.modal h3{margin:0 0 4px;color:var(--gold2);font-size:16px}
+.modal .sub{margin-bottom:12px}
+.subtask-list{margin-bottom:10px;max-height:220px;overflow-y:auto}
+.subtask-item{
+  display:flex;align-items:center;gap:8px;background:var(--panel2);
+  padding:8px 10px;border-radius:7px;margin-bottom:6px;border:1px solid #303036;
+}
+.subtask-item input[type="checkbox"]{width:17px;height:17px;accent-color:var(--gold);cursor:pointer}
+.subtask-item span{flex:1;font-size:13px}
+.subtask-item.checked span{text-decoration:line-through;color:var(--muted)}
+.subtask-del{background:transparent;border:none;color:var(--red);padding:2px 6px;font-size:13px;cursor:pointer}
+.add-sub-row{display:flex;gap:6px;margin-bottom:14px}
+.add-sub-row input{flex:1;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px}
+.modal-actions{display:flex;justify-content:flex-end;gap:8px}
+
+.toast{position:fixed;bottom:15px;left:50%;transform:translateX(-50%);background:#302817;color:var(--gold2);border:1px solid #756136;padding:10px 14px;border-radius:9px;opacity:0;transition:.2s;pointer-events:none;z-index:100}
+.toast.show{opacity:1}
+@media(max-width:700px){
+  .app{padding:15px 9px 30px}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .stat strong{font-size:22px}
+  .summary{grid-template-columns:repeat(2,1fr)}
+  .hint{width:100%;margin:0}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div>
+      <div class="brand">DAY<span>FLOW</span></div>
+      <div class="sub">A full year, tracked one day at a time.</div>
+    </div>
+    <div class="header-right">
+      <button class="cal-toggle-btn" id="openCalBtn">📅 Calendar</button>
+      <div class="year">YEARLY TRACKER · 48 WEEKS</div>
+    </div>
+  </header>
+
+  <div class="motive-bar">
+    <div class="motive-text" id="motiveQuote">"Don't give up. Be disciplined — small daily wins build a massive year."</div>
+    <div class="motive-tag">Daily Discipline</div>
+  </div>
+
+  <section class="stats">
+    <div class="stat"><small>Selected day progress</small><strong id="dailyPct">0%</strong><div class="track"><div class="fill" id="dailyBar"></div></div></div>
+    <div class="stat"><small>Selected week progress</small><strong id="weeklyPct">0%</strong><div class="track"><div class="fill" id="weeklyBar"></div></div></div>
+    <div class="stat"><small>4-week progress</small><strong id="periodPct">0%</strong><div class="track"><div class="fill" id="periodBar"></div></div></div>
+    <div class="stat"><small>Yearly progress</small><strong id="yearPct">0%</strong><div class="track"><div class="fill" id="yearBar"></div></div></div>
+  </section>
+
+  <div class="controls">
+    <label class="sub" for="startDateInput">START DATE (DAY 1)</label>
+    <input type="date" id="startDateInput" title="Set your Day 1 date so DayFlow automatically jumps to Today">
+    <button class="secondary" id="jumpTodayBtn">Today</button>
+    <label class="sub" for="periodSelect">4-WEEK PERIOD</label><select id="periodSelect"></select>
+    <label class="sub" for="daySelect">SELECT DAY</label><select id="daySelect"></select>
+    <button class="secondary" id="clearWeek">Clear this week</button>
+  </div>
+
+  <div class="weeknav" id="weeknav"></div>
+
+  <section class="sheet">
+    <div class="sheethead">
+      <div>
+        <h2 id="weekTitle">Week 1</h2>
+        <p>Click any <b>DAY</b> header to open <b>Plan</b> (fills all tasks with <b>AU</b>). Tap box for <b>✓</b> · Long-press for <b>✕</b> · Add sub-tasks inside <b>+ Add note</b>.</p>
+      </div>
+      <div class="sub" id="dayRange">Day 1 – Day 7</div>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr id="headRow"><th class="taskhead">TASKS</th></tr></thead>
+        <tbody id="taskBody"></tbody>
+        <tfoot>
+          <tr><td>DAY PROGRESS</td><td id="dp0">0%</td><td id="dp1">0%</td><td id="dp2">0%</td><td id="dp3">0%</td><td id="dp4">0%</td><td id="dp5">0%</td><td id="dp6">0%</td></tr>
+          <tr class="offrow"><td>TAKE CALL OFF</td><td id="off0"></td><td id="off1"></td><td id="off2"></td><td id="off3"></td><td id="off4"></td><td id="off5"></td><td id="off6"></td></tr>
+        </tfoot>
+      </table>
+    </div>
+    <div class="actions">
+      <button id="exportBtn">Export backup</button>
+      <button class="secondary" id="importBtn">Import backup</button>
+      <input id="importFile" type="file" accept="application/json" hidden>
+      <span class="hint">11 fixed task rows · Auto-opens on today's day & saves automatically.</span>
+    </div>
+  </section>
+
+  <section class="summary" id="weekSummary"></section>
+  <div class="sub" style="margin-top:14px;line-height:1.5">
+    Set your <b>Start Date (Day 1)</b> once — every time you reopen DayFlow (especially when deployed on Vercel), it automatically lands on today's day (Day 2, Day 3, etc.). Click any Day header to toggle <b>Plan (AU — As Usual)</b>. Sub-tasks saved in "+ Add note" show <b>Task need to be completed</b> until all sub-tasks are checked off.
+  </div>
+</div>
+
+<!-- Side Normal Calendar Drawer -->
+<div class="drawer-backdrop" id="calBackdrop"></div>
+<aside class="cal-drawer" id="calDrawer">
+  <div class="cal-head">
+    <h3>Normal Calendar</h3>
+    <button class="secondary" id="closeCalBtn" style="padding:5px 10px">✕</button>
+  </div>
+  <div class="cal-nav">
+    <button class="secondary" id="prevMonth" style="padding:5px 10px">‹</button>
+    <strong id="calMonthYear" style="color:var(--gold2);font-size:14px"></strong>
+    <button class="secondary" id="nextMonth" style="padding:5px 10px">›</button>
+  </div>
+  <div class="cal-grid" id="calDowRow">
+    <div class="cal-dow">Sun</div><div class="cal-dow">Mon</div><div class="cal-dow">Tue</div>
+    <div class="cal-dow">Wed</div><div class="cal-dow">Thu</div><div class="cal-dow">Fri</div><div class="cal-dow">Sat</div>
+  </div>
+  <div class="cal-grid" id="calDaysGrid" style="margin-top:6px"></div>
+  <div class="sub" style="margin-top:auto;padding-top:14px;border-top:1px solid var(--line)">
+    Reference calendar only — DayFlow stays focused on Day 1 to Day 336 without month clutter.
+  </div>
+</aside>
+
+<!-- Day Plan Modal (When clicking DAY header) -->
+<div class="modal-backdrop" id="planModalBackdrop">
+  <div class="modal">
+    <h3 id="planModalTitle">Day Plan</h3>
+    <div class="sub" id="planModalSub">Fill all tasks for this day as As Usual (AU).</div>
+    <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+      <button id="applyAuPlanBtn" style="flex:1">Apply Plan (AU — As Usual)</button>
+      <button class="secondary" id="removeAuPlanBtn">Remove AU</button>
+    </div>
+    <div class="modal-actions" style="margin-top:14px">
+      <button class="secondary" id="closePlanModalBtn">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Sub-tasks Only Modal (When clicking + Add note) -->
+<div class="modal-backdrop" id="noteModalBackdrop">
+  <div class="modal">
+    <h3 id="modalTitle">Sub-tasks</h3>
+    <div class="sub" id="modalSub">Day 1</div>
+    <div class="subtask-list" id="subtaskList"></div>
+    <div class="add-sub-row">
+      <input type="text" id="newSubtaskInput" placeholder="Add a sub-task (e.g. Chapter 1)...">
+      <button id="addSubtaskBtn">+ Add</button>
+    </div>
+    <div class="modal-actions">
+      <button id="saveModalBtn">Save & Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(()=>{
+  const TOTAL_WEEKS = 48;
+  const TOTAL_DAYS = TOTAL_WEEKS * 7;
+  const TASKS = [
+    'Prayer','Study','Diet','Strength Training','Game',
+    'Skin Care','Mindset','Relationship','Water','NM','Sleeping'
+  ];
+  const QUOTES = [
+    "Don't give up. Be disciplined — small daily wins build a massive year.",
+    "Consistency beats intensity when you're building a new version of yourself.",
+    "Show up even on the hard days. One tick at a time.",
+    "Discipline is choosing what you want most over what you want now.",
+    "Every day is a fresh column. Make it count."
+  ];
+  const STORE = 'dayflow-year-tracker-v5';
+  const $ = id => document.getElementById(id);
+
+  function localDateStr(d = new Date()){
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+  function daysBetween(startStr, endStr = localDateStr()){
+    const [sy, sm, sd] = startStr.split('-').map(Number);
+    const [ey, em, ed] = endStr.split('-').map(Number);
+    const s = new Date(sy, sm - 1, sd);
+    const e = new Date(ey, em - 1, ed);
+    return Math.floor((e - s) / 86400000);
+  }
+
+  function fresh(){
+    return {
+      checks:{},
+      subtasks:{},
+      plans:{},
+      calloffs:{},
+      startDate: localDateStr(),
+      lastWeek: 0,
+      lastDay: 0
+    };
+  }
+  function load(){
+    try {
+      let v = JSON.parse(localStorage.getItem(STORE));
+      if (v && v.checks && v.calloffs) {
+        if (!v.subtasks) v.subtasks = {};
+        if (!v.plans) v.plans = {};
+        if (!v.startDate) v.startDate = localDateStr();
+        if (!Number.isInteger(v.lastWeek)) v.lastWeek = 0;
+        if (!Number.isInteger(v.lastDay)) v.lastDay = 0;
+        return v;
+      }
+      // Migrate from v4, v3, or v2 if available
+      let old = JSON.parse(localStorage.getItem('dayflow-year-tracker-v4'))
+             || JSON.parse(localStorage.getItem('dayflow-year-tracker-v3'))
+             || JSON.parse(localStorage.getItem('dayflow-year-tracker-v2'));
+      if (old && old.checks) {
+        return {
+          checks: old.checks || {},
+          subtasks: old.subtasks || {},
+          plans: old.plans || {},
+          calloffs: old.calloffs || {},
+          startDate: old.startDate || localDateStr(),
+          lastWeek: 0,
+          lastDay: 0
+        };
+      }
+    } catch(e){}
+    return fresh();
+  }
+
+  let data = load();
+  // Auto-calculate Today's Day index from Start Date
+  function getTodayPos(){
+    const diff = daysBetween(data.startDate);
+    const clamped = Math.max(0, Math.min(TOTAL_DAYS - 1, diff));
+    return { week: Math.floor(clamped / 7), day: clamped % 7 };
+  }
+
+  const todayPos = getTodayPos();
+  let week = todayPos.week;
+  let selectedDay = todayPos.day;
+  let activeNoteKey = null;
+  let activePlanDay = null;
+  let calDate = new Date();
+
+  function save(){
+    data.lastWeek = week;
+    data.lastDay = selectedDay;
+    localStorage.setItem(STORE, JSON.stringify(data));
+  }
+  function showToast(msg){
+    const t = $('toast'); t.textContent = msg; t.classList.add('show');
+    setTimeout(()=>t.classList.remove('show'), 1800);
+  }
+
+  const key = (w,d,t) => `${w}:${d}:${t}`;
+  const dayKey = (w,d) => `${w}:${d}`;
+
+  // Status: null | 'done' | 'cross'
+  function getStatus(w,d,t){
+    const v = data.checks[key(w,d,t)];
+    if (v === true || v === 'done') return 'done';
+    if (v === 'cross') return 'cross';
+    return null;
+  }
+  function isDone(w,d,t){ return getStatus(w,d,t) === 'done'; }
+  function isOff(w,d){ return !!data.calloffs[dayKey(w,d)]; }
+  function isPlanned(w,d){ return !!data.plans[dayKey(w,d)]; }
+  function countOff(w){ let n=0; for(let d=0;d<7;d++) if(isOff(w,d)) n++; return n; }
+
+  function dayProgress(w,d){
+    if (isOff(w,d)) return 100;
+    let n=0; TASKS.forEach((_,t)=>{ if(isDone(w,d,t)) n++; });
+    return Math.round(n/TASKS.length*100);
+  }
+  function weekProgress(w){ let total=0; for(let d=0;d<7;d++) total+=dayProgress(w,d); return Math.round(total/7); }
+  function periodProgress(p){ let total=0; for(let w=p*4;w<p*4+4;w++) total+=weekProgress(w); return Math.round(total/4); }
+  function yearProgress(){ let total=0; for(let w=0;w<TOTAL_WEEKS;w++) total+=weekProgress(w); return Math.round(total/TOTAL_WEEKS); }
+  function setStat(id,v){ $(id+'Pct').textContent=v+'%'; $(id+'Bar').style.width=v+'%'; }
+
+  function renderSelectors(){
+    $('startDateInput').value = data.startDate;
+    $('periodSelect').innerHTML = Array.from({length:12},(_,p)=>`<option value="${p}">Period ${p+1}</option>`).join('');
+    $('periodSelect').value = Math.floor(week/4);
+    $('daySelect').innerHTML = Array.from({length:7},(_,d)=>`<option value="${d}">Day ${week*7+d+1}</option>`).join('');
+    $('daySelect').value = selectedDay;
+  }
+  function renderWeekNav(){
+    const p=Math.floor(week/4), start=p*4; $('weeknav').innerHTML='';
+    for(let i=0;i<4;i++){
+      let w=start+i, b=document.createElement('button');
+      b.className='week'+(w===week?' active':'');
+      b.innerHTML=`<b>WEEK ${i+1}</b><small>${weekProgress(w)}% · Days ${w*7+1}–${w*7+7}</small>`;
+      b.onclick=()=>{ week=w; selectedDay=0; save(); render(); };
+      $('weeknav').appendChild(b);
+    }
+  }
+
+  function renderTable(){
+    $('weekTitle').textContent = `Week ${(week%4)+1}`;
+    $('dayRange').textContent = `Day ${week*7+1} – Day ${week*7+7}`;
+    const hr = $('headRow'); hr.innerHTML = '<th class="taskhead">TASKS</th>';
+    for(let d=0;d<7;d++){
+      let th=document.createElement('th');
+      th.className='dayhead' + (d===selectedDay ? ' selected-col' : '');
+      const planned = isPlanned(week,d);
+      th.innerHTML=`<b>DAY ${week*7+d+1}</b><small>Day ${d+1} of week</small><span class="plan-pill">${planned ? 'AU · Plan ✓' : 'Plan'}</span>`;
+      th.title = 'Click to open Plan (As Usual)';
+      th.onclick = () => openPlanModal(d);
+      hr.appendChild(th);
+    }
+    const body = $('taskBody'); body.innerHTML = '';
+
+    TASKS.forEach((task,t)=>{
+      let tr=document.createElement('tr');
+      let name=document.createElement('td'); name.className='taskname';
+      name.textContent = task;
+      tr.appendChild(name);
+
+      for(let d=0;d<7;d++){
+        let td=document.createElement('td');
+        td.className='cell' + (d===selectedDay ? ' selected-col' : '');
+        const k = key(week,d,t);
+        const st = getStatus(week,d,t);
+
+        // AU badge above checkbox if day is planned
+        if (isPlanned(week,d)) {
+          const au = document.createElement('div');
+          au.className = 'au-badge';
+          au.textContent = 'AU';
+          td.appendChild(au);
+        }
+
+        const box = document.createElement('div');
+        box.className = 'status-box' + (st==='done'?' done':st==='cross'?' cross':'') + (isOff(week,d)?' disabled':'');
+        box.textContent = st==='done' ? '✓' : st==='cross' ? '✕' : '';
+
+        // Tap / Long-press handling
+        let pressTimer = null;
+        let longPressed = false;
+
+        const setCross = () => {
+          if (isOff(week,d)) return;
+          if (getStatus(week,d,t) === 'cross') delete data.checks[k];
+          else data.checks[k] = 'cross';
+          selectedDay = d;
+          save(); renderSelectors(); renderTable(); refresh();
+          showToast('Marked as ✕');
+        };
+
+        box.addEventListener('pointerdown', (e) => {
+          if (e.button === 2) return;
+          longPressed = false;
+          pressTimer = setTimeout(() => {
+            longPressed = true;
+            setCross();
+          }, 480);
+        });
+        const cancelPress = () => { if (pressTimer) clearTimeout(pressTimer); };
+        box.addEventListener('pointerup', cancelPress);
+        box.addEventListener('pointerleave', cancelPress);
+        box.addEventListener('pointercancel', cancelPress);
+
+        box.addEventListener('click', () => {
+          if (longPressed || isOff(week,d)) return;
+          if (getStatus(week,d,t) === 'done') delete data.checks[k];
+          else data.checks[k] = 'done';
+          selectedDay = d;
+          save(); renderSelectors(); renderTable(); refresh();
+        });
+
+        box.addEventListener('contextmenu', (e) => {
+          e.preventDefault();
+          setCross();
+        });
+
+        // Subtask Button below checkbox
+        const subs = data.subtasks[k] || [];
+        const allDone = subs.length > 0 && subs.every(s => s.done);
+        let noteBtn = document.createElement('button');
+        if (subs.length > 0) {
+          if (allDone) {
+            noteBtn.className = 'noteBtn alldone';
+            noteBtn.textContent = 'Completed ✓';
+          } else {
+            noteBtn.className = 'noteBtn pending';
+            noteBtn.textContent = 'Task need to be completed';
+          }
+        } else {
+          noteBtn.className = 'noteBtn';
+          noteBtn.textContent = '＋ Add note';
+        }
+        noteBtn.onclick = () => openNoteModal(k, task, week*7+d+1);
+
+        td.append(box, noteBtn);
+        tr.appendChild(td);
+      }
+      body.appendChild(tr);
+    });
+
+    for(let d=0;d<7;d++){
+      $('dp'+d).textContent = dayProgress(week,d)+'%';
+      let cell=$('off'+d); cell.innerHTML='';
+      let b=document.createElement('button');
+      b.className='offbtn'+(isOff(week,d)?' active':'');
+      b.textContent=isOff(week,d)?'Call off ✓':'Take call off';
+      b.disabled=!isOff(week,d)&&countOff(week)>=1;
+      b.onclick=()=>{
+        if(isOff(week,d)) delete data.calloffs[dayKey(week,d)];
+        else if(countOff(week)<1) data.calloffs[dayKey(week,d)]=true;
+        selectedDay = d;
+        save(); render();
+      };
+      cell.appendChild(b);
+    }
+  }
+
+  function renderSummary(){
+    const base=Math.floor(week/4)*4;
+    $('weekSummary').innerHTML=Array.from({length:4},(_,i)=>{
+      let w=base+i;
+      return `<div class="mini"><small>WEEK ${i+1} PROGRESS</small><b>${weekProgress(w)}%</b><div class="track"><div class="fill" style="width:${weekProgress(w)}%"></div></div></div>`;
+    }).join('');
+  }
+  function updateStats(){
+    setStat('daily', dayProgress(week,selectedDay));
+    setStat('weekly', weekProgress(week));
+    setStat('period', periodProgress(Math.floor(week/4)));
+    setStat('year', yearProgress());
+  }
+  function refresh(){
+    for(let d=0;d<7;d++) $('dp'+d).textContent=dayProgress(week,d)+'%';
+    updateStats(); renderWeekNav(); renderSummary();
+  }
+  function render(){
+    renderSelectors(); renderWeekNav(); renderTable(); updateStats(); renderSummary();
+  }
+
+  // Day Plan Modal logic
+  function openPlanModal(d){
+    activePlanDay = d;
+    selectedDay = d;
+    save(); renderSelectors(); renderTable(); updateStats();
+    const dayNum = week*7+d+1;
+    $('planModalTitle').textContent = `Day ${dayNum} — Plan`;
+    $('planModalSub').textContent = isPlanned(week,d)
+      ? 'This day is currently marked with AU (As Usual) across all tasks.'
+      : 'Apply Plan to mark all tasks on this day with AU (As Usual).';
+    $('removeAuPlanBtn').style.display = isPlanned(week,d) ? 'inline-block' : 'none';
+    $('planModalBackdrop').classList.add('open');
+  }
+  $('applyAuPlanBtn').onclick = () => {
+    if (activePlanDay === null) return;
+    data.plans[dayKey(week, activePlanDay)] = true;
+    save(); renderTable();
+    $('planModalBackdrop').classList.remove('open');
+    showToast(`Day ${week*7+activePlanDay+1} set to AU (As Usual)`);
+  };
+  $('removeAuPlanBtn').onclick = () => {
+    if (activePlanDay === null) return;
+    delete data.plans[dayKey(week, activePlanDay)];
+    save(); renderTable();
+    $('planModalBackdrop').classList.remove('open');
+    showToast(`Removed AU from Day ${week*7+activePlanDay+1}`);
+  };
+  $('closePlanModalBtn').onclick = () => $('planModalBackdrop').classList.remove('open');
+  $('planModalBackdrop').onclick = e => {
+    if (e.target === $('planModalBackdrop')) $('planModalBackdrop').classList.remove('open');
+  };
+
+  // Sub-tasks Only Modal logic
+  function openNoteModal(k, taskName, dayNum){
+    activeNoteKey = k;
+    $('modalTitle').textContent = `${taskName} — Sub-tasks`;
+    $('modalSub').textContent = `Day ${dayNum} · Add sub-tasks to complete`;
+    $('newSubtaskInput').value = '';
+    renderSubtasks();
+    $('noteModalBackdrop').classList.add('open');
+  }
+  function renderSubtasks(){
+    const list = $('subtaskList'); list.innerHTML = '';
+    const subs = data.subtasks[activeNoteKey] || [];
+    if (subs.length === 0) {
+      list.innerHTML = '<div class="sub" style="padding:6px 0">No sub-tasks added yet. Add one below.</div>';
+      return;
+    }
+    subs.forEach((item, idx) => {
+      const row = document.createElement('div');
+      row.className = 'subtask-item' + (item.done ? ' checked' : '');
+      const cb = document.createElement('input');
+      cb.type = 'checkbox'; cb.checked = !!item.done;
+      cb.onchange = () => {
+        subs[idx].done = cb.checked;
+        save(); renderSubtasks(); renderTable();
+      };
+      const span = document.createElement('span'); span.textContent = item.text;
+      const del = document.createElement('button'); del.className = 'subtask-del'; del.textContent = '✕';
+      del.onclick = () => {
+        subs.splice(idx, 1);
+        if (subs.length === 0) delete data.subtasks[activeNoteKey];
+        save(); renderSubtasks(); renderTable();
+      };
+      row.append(cb, span, del);
+      list.appendChild(row);
+    });
+  }
+  $('addSubtaskBtn').onclick = () => {
+    const val = $('newSubtaskInput').value.trim();
+    if (!val || !activeNoteKey) return;
+    if (!data.subtasks[activeNoteKey]) data.subtasks[activeNoteKey] = [];
+    data.subtasks[activeNoteKey].push({ text: val, done: false });
+    $('newSubtaskInput').value = '';
+    save(); renderSubtasks(); renderTable();
+  };
+  $('newSubtaskInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); $('addSubtaskBtn').click(); }
+  });
+  $('saveModalBtn').onclick = () => {
+    const pendingVal = $('newSubtaskInput').value.trim();
+    if (pendingVal && activeNoteKey) {
+      if (!data.subtasks[activeNoteKey]) data.subtasks[activeNoteKey] = [];
+      data.subtasks[activeNoteKey].push({ text: pendingVal, done: false });
+      $('newSubtaskInput').value = '';
+      save(); renderTable();
+    }
+    $('noteModalBackdrop').classList.remove('open');
+  };
+  $('noteModalBackdrop').onclick = e => {
+    if (e.target === $('noteModalBackdrop')) $('noteModalBackdrop').classList.remove('open');
+  };
+
+  // Normal Side Calendar Logic
+  function renderCalendar(){
+    const year = calDate.getFullYear(), month = calDate.getMonth();
+    const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    $('calMonthYear').textContent = `${monthNames[month]} ${year}`;
+    const firstDay = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const today = new Date();
+    const grid = $('calDaysGrid'); grid.innerHTML = '';
+
+    for(let i=0;i<firstDay;i++){
+      const empty = document.createElement('div'); empty.className='cal-day empty'; grid.appendChild(empty);
+    }
+    for(let d=1;d<=daysInMonth;d++){
+      const cell = document.createElement('div');
+      const isToday = d===today.getDate() && month===today.getMonth() && year===today.getFullYear();
+      cell.className = 'cal-day' + (isToday ? ' today' : '');
+      cell.textContent = d;
+      grid.appendChild(cell);
+    }
+  }
+  $('openCalBtn').onclick = () => {
+    renderCalendar();
+    $('calBackdrop').classList.add('open');
+    $('calDrawer').classList.add('open');
+  };
+  const closeCal = () => {
+    $('calBackdrop').classList.remove('open');
+    $('calDrawer').classList.remove('open');
+  };
+  $('closeCalBtn').onclick = closeCal;
+  $('calBackdrop').onclick = closeCal;
+  $('prevMonth').onclick = () => { calDate.setMonth(calDate.getMonth()-1); renderCalendar(); };
+  $('nextMonth').onclick = () => { calDate.setMonth(calDate.getMonth()+1); renderCalendar(); };
+
+  // Controls
+  $('startDateInput').onchange = e => {
+    if (!e.target.value) return;
+    data.startDate = e.target.value;
+    const pos = getTodayPos();
+    week = pos.week; selectedDay = pos.day;
+    save(); render();
+    showToast(`Jumped to Day ${week*7+selectedDay+1}`);
+  };
+  $('jumpTodayBtn').onclick = () => {
+    const pos = getTodayPos();
+    week = pos.week; selectedDay = pos.day;
+    save(); render();
+    showToast(`Today: Day ${week*7+selectedDay+1}`);
+  };
+  $('periodSelect').onchange = e => { week=Number(e.target.value)*4; selectedDay=0; save(); render(); };
+  $('daySelect').onchange = e => { selectedDay=Number(e.target.value); save(); renderTable(); updateStats(); };
+  $('clearWeek').onclick = () => {
+    if(!confirm('Clear all task ticks, crosses, AU plans, sub-tasks and call-off for this week?')) return;
+    for(let d=0;d<7;d++){
+      delete data.calloffs[dayKey(week,d)];
+      delete data.plans[dayKey(week,d)];
+      TASKS.forEach((_,t)=>{
+        const k=key(week,d,t);
+        delete data.checks[k]; delete data.subtasks[k];
+      });
+    }
+    save(); render();
+  };
+  $('exportBtn').onclick = () => {
+    let blob=new Blob([JSON.stringify({data,week,selectedDay},null,2)],{type:'application/json'});
+    let a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='dayflow-year-backup.json'; a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  $('importBtn').onclick = () => $('importFile').click();
+  $('importFile').onchange = async e => {
+    let f=e.target.files[0]; if(!f) return;
+    try{
+      let v=JSON.parse(await f.text()), d=v.data||v;
+      if(!d.checks||!d.calloffs) throw Error();
+      if(!d.subtasks) d.subtasks={};
+      if(!d.plans) d.plans={};
+      if(!d.startDate) d.startDate=localDateStr();
+      data=d;
+      week=Number.isInteger(v.week)?Math.max(0,Math.min(47,v.week)):0;
+      selectedDay=Number.isInteger(v.selectedDay)?Math.max(0,Math.min(6,v.selectedDay)):0;
+      save(); render(); alert('Backup restored.');
+    }catch(err){ alert('Invalid DayFlow backup file.'); }
+    e.target.value='';
+  };
+
+  // Randomize quote on load
+  $('motiveQuote').textContent = `"${QUOTES[Math.floor(Math.random()*QUOTES.length)]}"`;
+  render();
+})();
+</script>
+</body>
+</html>
